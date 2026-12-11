@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- One file, no outside requests: everything is inline and the policy below refuses anything else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#050506">
+<title>TesFlix: open any address</title>
+<meta name="description" content="Open any website from a screen without an address bar, such as a vehicle's rear screen. Type an address, then tap the link to open it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23F5F5F7'/%3E%3Cpath d='M12.5 9.5l10 6.5-10 6.5z' fill='%23050506'/%3E%3C/svg%3E">
+<style>
+/* Colours, radii and type follow the TesFlix app ("Fluid dark"): near-black, white primary pills,
+   translucent glass controls, system blue only for the focus ring. System fonts only. */
+:root {
+  --bg: #050506;
+  --fg: #F5F5F7;
+  --fg-2: #9A9AA1;
+  --fg-3: #636366;
+  --panel-2: #1F1F22;
+  --line: rgba(255,255,255,.10);
+  --line-2: rgba(255,255,255,.18);
+  --glass: rgba(255,255,255,.08);
+  --glass-on: rgba(255,255,255,.20);
+  --focus: #0A84FF;
+  --font: -apple-system, "SF Pro Display", Inter, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Sizes for the smallest landscape screen (960 x 540): the field and the slot under it fit in the top half. */
+  --pad-x: 24px;
+  --pad-t: 16px;
+  --gap: 12px;
+  --h-field: 72px;
+  --h-link: 80px;
+  --fs-field: 26px;
+  --fs-link: 28px;
+  --fs-brand: 26px;
+  --logo: 40px;
+  --brand-w: 150px;   /* the logo column */
+  /* The bar column is sized for an address of about 34-36 characters at the field's type size. */
+  --col: calc(var(--fs-field) * 17 + var(--h-field) + 34px);
+
+  /* Soft start, soft landing; the way out uses the same curve. */
+  --ease: cubic-bezier(.42, 0, .2, 1);
+  --t: 320ms;
+  color-scheme: dark;
+}
+@media (min-width: 1240px) and (min-height: 700px) {
+  :root { --pad-x: 40px; --pad-t: 28px; --gap: 16px; --h-field: 84px; --h-link: 96px;
+          --fs-field: 30px; --fs-link: 34px; --fs-brand: 30px; --logo: 46px; --fs-foot: 16px; --brand-w: 170px; }
+}
+@media (min-width: 1700px) and (min-height: 1000px) {
+  :root { --pad-x: 56px; --pad-t: 44px; --gap: 22px; --h-field: 96px; --h-link: 112px;
+          --fs-field: 34px; --fs-link: 40px; --fs-brand: 34px; --logo: 52px; --fs-foot: 18px; --brand-w: 190px; }
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { background: var(--bg); }
+html, body { margin: 0; color: var(--fg); font: 18px/1.4 var(--font); -webkit-font-smoothing: antialiased; }
+body { min-height: 100vh; display: flex; flex-direction: column; animation: page-in 420ms var(--ease) both; }
+@keyframes page-in { from { opacity: 0; } to { opacity: 1; } }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Keyboard focus: a clear blue ring. Browsers without :focus-visible drop the second rule and keep the ring. */
+a:focus, button:focus { outline: 3px solid var(--focus); outline-offset: 3px; }
+a:focus:not(:focus-visible), button:focus:not(:focus-visible) { outline: none; }
+
+/* Two columns: the logo on the left; the field and the slot under it in one column beside it, sharing the
+   same left and right edges. The bar column is capped (--col) and the logo + bars group is centred on the
+   screen; the footer shares the group's left edge. */
+.wrap { width: 100%; max-width: calc(var(--brand-w) + 22px + var(--col) + 2 * var(--pad-x)); margin: 0 auto; padding: var(--pad-t) var(--pad-x) 0; display: flex; align-items: flex-start; }
+.col { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+
+/* ---- Brand and address field ---------------------------------------------------------------- */
+.top { display: flex; align-items: center; margin: 0; }
+.brand { display: flex; align-items: center; flex: 0 0 auto; min-width: var(--brand-w); height: var(--h-field); margin: 0 22px 0 0; font-size: var(--fs-brand); font-weight: 700; letter-spacing: -.02em; line-height: 1; }
+.brand svg { width: var(--logo); height: var(--logo); margin-right: 12px; flex: none; }
+.field { flex: 1 1 auto; min-width: 0; position: relative; }
+.field input {
+  display: block; width: 100%; height: var(--h-field); padding: 0 calc(var(--h-field) + 4px) 0 30px; margin: 0;
+  border-radius: calc(var(--h-field) / 2); border: 1px solid var(--line-2); background: var(--glass);
+  font-size: var(--fs-field); font-weight: 500; letter-spacing: -.01em; color: var(--fg); outline: none;
+  -webkit-appearance: none; appearance: none;
+  transition: border-color 200ms var(--ease), background-color 200ms var(--ease);
+}
+.field input::placeholder { color: var(--fg-3); }
+.field input:focus { border-color: rgba(255,255,255,.5); background: rgba(255,255,255,.11); }
+
+/* Clear: inside the field's right end, only while there is text. Grows and fades in, the same way out. */
+.clear {
+  position: absolute; top: calc((var(--h-field) - 64px) / 2); right: calc((var(--h-field) - 64px) / 2);
+  width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--fg-2);
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; visibility: hidden; pointer-events: none; transform: scale(.6);
+  transition: opacity 240ms var(--ease), transform 240ms var(--ease), visibility 0s linear 240ms, background-color 140ms var(--ease), color 140ms var(--ease);
+}
+.clear.on { opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition-delay: 0s; }
+.clear:active { background: var(--glass-on); color: var(--fg); }
+
+/* ---- The slot under the field: the link, recent addresses, or a quiet outline ---------------- */
+.slot { display: grid; align-items: start; margin-top: var(--gap); }
+.layer {
+  grid-area: 1 / 1; min-width: 0;
+  opacity: 0; visibility: hidden; pointer-events: none; transform: scale(.94); transform-origin: 0 50%;
+  transition: opacity var(--t) var(--ease), transform var(--t) var(--ease), visibility 0s linear var(--t);
+}
+.layer.on { opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition-delay: 0s; }
+
+.pill-mark { flex: none; display: block; }
+
+/* The link: the white "play" pill. When the address's ending is not a known top-level domain (still being
+   typed, or a name only a home network knows) the same pill is quiet: outline only, grey text, hollow mark,
+   "Open anyway" at its end. It still opens on a tap or Enter. Known ending: it fills in white, in place. */
+.go {
+  position: relative; isolation: isolate;
+  display: flex; align-items: center; width: 100%;
+  height: var(--h-link); padding: 0 32px 0 calc((var(--h-link) - var(--logo) - 16px) / 2);
+  border-radius: calc(var(--h-link) / 2); color: var(--bg);
+  font-size: var(--fs-link); line-height: 1; letter-spacing: -.015em;
+  transition: color var(--t) var(--ease);
+}
+.go::before, .go::after { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: inherit; z-index: -1; transition: opacity var(--t) var(--ease); }
+.go::before { background: var(--fg); }
+.go::after { border: 2px dashed rgba(255,255,255,.30); opacity: 0; }
+.go.quiet { color: var(--fg-2); }
+.go.quiet::before { opacity: 0; }
+.go.quiet::after { opacity: 1; }
+.go .pill-mark { width: calc(var(--logo) + 16px); height: calc(var(--logo) + 16px); }
+.go .mk-bg { fill: #050506; stroke: rgba(255,255,255,0); stroke-width: 1.5; transition: fill var(--t) var(--ease), stroke var(--t) var(--ease); }
+.go .mk-tri { fill: #F5F5F7; transition: fill var(--t) var(--ease); }
+.go.quiet .mk-bg { fill: rgba(255,255,255,0); stroke: rgba(255,255,255,.35); }
+.go.quiet .mk-tri { fill: #9A9AA1; }
+.go-anyway { position: absolute; top: 0; bottom: 0; right: 30px; display: flex; align-items: center; font-size: .62em; font-weight: 600; color: var(--fg); white-space: nowrap;
+  opacity: 0; transform: scale(.9); transform-origin: 100% 50%; transition: opacity var(--t) var(--ease), transform var(--t) var(--ease); }
+.go.quiet .go-anyway { opacity: 1; transform: none; }
+/* A long address wraps onto a second line at its dots, colons and slashes rather than being cut off. */
+.go-txt { margin-left: 18px; min-width: 0; white-space: nowrap; overflow: hidden; padding: .06em 0; line-height: 1.12;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.go.quiet .go-txt { margin-right: 4.4em; }                   /* room for "Open anyway" */
+.go-sch { font-weight: 500; opacity: .45; }
+.go-host { font-weight: 700; }
+.go-rest { font-weight: 500; opacity: .7; }
+.go.on:active { transform: scale(.985); transition: transform 120ms var(--ease); }
+
+/* Empty: an outline where the link will appear. */
+.ghost {
+  display: flex; align-items: center; width: 100%;
+  height: var(--h-link); padding: 0 32px 0 calc((var(--h-link) - var(--logo) - 16px) / 2);
+  border-radius: calc(var(--h-link) / 2); border: 2px dashed rgba(255,255,255,.16); color: var(--fg-2);
+  font-size: calc(var(--fs-link) * .72); font-weight: 500;
+}
+.ghost .pill-mark { width: calc(var(--logo) + 16px); height: calc(var(--logo) + 16px); opacity: .28; }
+.ghost span { margin-left: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- Saved (recent) addresses: one tap each, removable ------------------------------------------
+   Each saved address is a bar of its own: the same white play pill as a typed link, with the field's
+   edges, and a remove control inside its right end drawn and placed exactly like the field's Clear above.
+   As many bars as fit in the top half are shown, newest first (fitRecents in the script). */
+.recents { min-width: 0; }
+.recents-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.recent {
+  position: relative; height: var(--h-link);
+  transition: opacity var(--t) var(--ease), transform var(--t) var(--ease);
+}
+.recent + .recent { margin-top: 8px; }
+.recent.spill { display: none; }
+.recent.out { opacity: 0; transform: scale(.9); }
+.recent.enter { animation: rec-in var(--t) var(--ease) both; }
+@keyframes rec-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+.recent-go {
+  width: 100%; height: 100%; display: flex; align-items: center;
+  background: var(--fg); color: var(--bg); border-radius: calc(var(--h-link) / 2);
+  padding: 0 calc((var(--h-field) - 64px) / 2 + 64px + 14px) 0 calc((var(--h-link) - var(--logo) - 16px) / 2);
+  font-size: calc(var(--fs-link) * .9); letter-spacing: -.015em; line-height: 1;
+  transition: transform 120ms var(--ease), background-color 140ms var(--ease);
+}
+.recent-go:active { transform: scale(.985); background: #D8D8DC; }
+.r-mark { flex: none; display: block; width: calc(var(--logo) + 16px); height: calc(var(--logo) + 16px); margin-right: 18px; }
+.r-mark rect { fill: #050506; } .r-mark path { fill: #F5F5F7; }
+.r-txt { min-width: 0; white-space: nowrap; overflow: hidden; padding: .06em 0; line-height: 1.12;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.r-host { font-weight: 700; }
+.r-rest { font-weight: 500; opacity: .7; }
+.r-sch { font-weight: 500; opacity: .45; }
+/* Remove: the field's Clear, in the same place and drawing, in a grey that suits the white. */
+.recent-x {
+  position: absolute; top: calc((var(--h-link) - 64px) / 2); right: calc((var(--h-field) - 64px) / 2);
+  width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #8E8E93;
+  display: flex; align-items: center; justify-content: center;
+  transition: background-color 140ms var(--ease), color 140ms var(--ease), opacity 240ms var(--ease), transform 240ms var(--ease);
+}
+.recent-x:active { background: rgba(5,5,6,.08); color: #3A3A3C; }
+
+/* ---- Small print ----------------------------------------------------------------------------- */
+.foot { font-size: var(--fs-foot, 15px); margin-top: auto; width: 100%; max-width: calc(var(--brand-w) + 22px + var(--col) + 2 * var(--pad-x)); margin-left: auto; margin-right: auto; padding: 28px var(--pad-x) 22px; color: var(--fg-2); line-height: 1.45; }
+.foot p { margin: 0; max-width: 64ch; }
+.noscript { margin: 20px 0 0; color: var(--fg-2); }
+
+/* ---- Phone held upright ---------------------------------------------------------------------- */
+@media (max-width: 700px) {
+  :root { --pad-x: 16px; --pad-t: 14px; --gap: 8px; --h-field: 64px; --h-link: 72px;
+          --fs-field: 20px; --fs-link: 21px; --fs-brand: 22px; --logo: 34px; }
+  .wrap { flex-direction: column; align-items: stretch; }
+  .brand { height: auto; margin: 0 0 12px; }
+  .field input { padding: 0 calc(var(--h-field) + 2px) 0 22px; }
+  .go { height: auto; min-height: var(--h-link); padding-top: 8px; padding-bottom: 8px; }   /* a long address wraps rather than hides */
+  .go-txt { white-space: normal; overflow-wrap: break-word; word-wrap: break-word; line-height: 1.2; -webkit-line-clamp: 3; }
+  .recent { height: auto; min-height: var(--h-link); }
+  .recent-go { min-height: var(--h-link); padding-top: 8px; padding-bottom: 8px; }
+  .r-txt { white-space: normal; overflow-wrap: break-word; word-wrap: break-word; line-height: 1.2; -webkit-line-clamp: 3; }
+}
+
+/* Reduced motion: a plain fade, nothing grows or moves. */
+@media (prefers-reduced-motion: reduce) {
+  body { animation-duration: 1ms; }
+  .layer, .layer.on, .recent, .recent.out, .recent-go:active, .go.on:active, .clear, .clear.on, .go-anyway, .recent-x { transform: none !important; }
+  .recent.enter { animation-name: rec-fade; }
+  @keyframes rec-fade { from { opacity: 0; } to { opacity: 1; } }
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1 class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#F5F5F7"></rect><path d="M12.5 9.5l10 6.5-10 6.5z" fill="#050506"></path></svg>TesFlix</h1>
+  <div class="col">
+  <form class="top" id="form" novalidate autocomplete="off">
+    <div class="field">
+      <label class="sr-only" for="addr">Address</label>
+      <!-- No name attribute: even if scripts fail, the address is never put into this page's own URL. -->
+      <input id="addr" type="url" inputmode="url" enterkeyhint="go" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="example.org" autofocus>
+      <button class="clear" type="button" id="clear" aria-label="Clear" tabindex="-1">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9 9l6 6M15 9l-6 6"></path></svg>
+      </button>
+    </div>
+  </form>
+
+  <div class="slot" id="slot">
+    <div class="layer ghost on" id="ghost" aria-hidden="true">
+      <svg class="pill-mark" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#F5F5F7"></rect><path d="M12.5 9.5l10 6.5-10 6.5z" fill="#050506"></path></svg>
+      <span>Your link appears here</span>
+    </div>
+    <a class="layer go" id="go" tabindex="-1">
+      <svg class="pill-mark" viewBox="0 0 32 32" aria-hidden="true"><rect class="mk-bg" x="1" y="1" width="30" height="30" rx="8.5"></rect><path class="mk-tri" d="M12.5 9.5l10 6.5-10 6.5z"></path></svg>
+      <span class="go-txt"><span class="go-sch" id="go-sch"></span><span class="go-host" id="go-host"></span><span class="go-rest" id="go-rest"></span></span>
+      <span class="go-anyway" aria-hidden="true">Open anyway</span>
+    </a>
+    <div class="layer recents" id="recents-layer">
+      <ul class="recents-list" id="recents" aria-label="Recent addresses"></ul>
+    </div>
+  </div>
+
+  <noscript><p class="noscript">This page needs JavaScript to make the link.</p></noscript>
+  </div>
+</main>
+
+<footer class="foot">
+  <p>Type an address, then tap the link. Not affiliated with Tesla.</p>
+</footer>
+
+<script>
+/*
+  SAFETY: this page only ever goes to an address the person typed here or tapped in their own recent list.
+  It deliberately reads NOTHING from its own URL: no ?to= parameter, no #hash prefill, no automatic
+  redirect. A public page that forwards visitors to an address taken from its link could be used for
+  phishing ("open this TesFlix link" leading somewhere else), so that feature must never be added.
+*/
+(function () {
+  'use strict';
+
+  var MAX_RECENT = 3;
+  var STORE_KEY = 'tesflix.recent.v1';
+  var MOTION_MS = 320;
+
+  var input, go, goSch, goHost, goRest, ghost, recentsEl, recentsLayer, form, clearBtn;
+
+  // ---- Address rules --------------------------------------------------------------------------
+  // Returns { href, sch, host, rest } for an http/https address, otherwise null.
+  function normalize(raw) {
+    if (typeof raw !== 'string') return null;
+    var s = raw.replace(/^\s+|\s+$/g, '');
+    if (!s || /\s/.test(s)) return null;                         // empty, or spaces inside
+    if (/[\u0000-\u001f\u007f\\]/.test(s)) return null;           // control characters, backslashes
+
+    var withScheme, bare = false;                                // bare: no http:// or https:// was typed
+    var m = /^([a-z][a-z0-9+.\-]*):(.*)$/i.exec(s);
+    if (m) {
+      var scheme = m[1].toLowerCase();
+      if (scheme === 'http' || scheme === 'https') {
+        if (m[2].slice(0, 2) !== '//') return null;
+        withScheme = scheme + ':' + m[2];
+      } else if (/^\d/.test(m[2])) {
+        withScheme = 'https://' + s; bare = true;                 // host:port, e.g. localhost:3000
+      } else {
+        return null;                                              // javascript:, data:, file:, mailto: ...
+      }
+    } else {
+      s = s.replace(/^\/+/, '');
+      if (!s) return null;
+      withScheme = 'https://' + s; bare = true;
+    }
+
+    var u;
+    try { u = new URL(withScheme); } catch (e) { return null; }
+    // A bare IP address or localhost is a server on the person's own network, which answers on http;
+    // a name gets https. A prefix the person typed is always kept.
+    if (bare && (/^\d{1,3}(\.\d{1,3}){3}$/.test(u.hostname) || u.hostname.charAt(0) === '[' || u.hostname === 'localhost')) {
+      withScheme = 'http://' + withScheme.slice(8);
+      try { u = new URL(withScheme); } catch (e) { return null; }
+    }
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    if (u.username || u.password) return null;                   // "name@" before the host hides where it goes
+    var status = hostStatus(u.hostname, withScheme);
+    if (!status) return null;
+
+    var href = u.href;
+    if (!/^https?:\/\/[^\s]+$/.test(href)) return null;
+
+    var rest = u.pathname + u.search + u.hash;
+    if (rest === '/') rest = '';
+    return { href: href, sch: u.protocol + '//', host: u.hostname + (u.port ? ':' + u.port : ''), rest: rest, name: u.hostname, port: u.port, known: status === 'known' };
+  }
+
+  // ---- Known endings ---------------------------------------------------------------------------
+  // ENDING_CHECK true: an address whose ending is not a known top-level domain shows the quiet link (it
+  // still opens; nothing is ever blocked). false: every well-formed address gets the white link.
+  // Both positions open exactly the same addresses; only the look differs. To drop the check for good,
+  // delete: this flag and endingCheckOn, the TLDS block below with TLDS and PRIVATE_ENDINGS, the lines
+  // marked "ending check" in hostStatus, the .go.quiet rules and .go-anyway in the CSS.
+  var ENDING_CHECK = true;
+  function endingCheckOn() { return ENDING_CHECK; }
+  // The block between the two markers is rewritten by tools/update-tlds.mjs from IANA's list; keep its shape.
+  /* TLDS:BEGIN */
+  // IANA root zone list (lower case, one space between), generated by tools/update-tlds.mjs from
+  // https://data.iana.org/TLD/tlds-alpha-by-domain.txt. Do not edit by hand.
+  var TLD_VERSION = 'Version 2026121000, Last Updated Thu Dec 10 07:07:01 2026 UTC';
+  var TLD_LIST = 'aaa aarp abb abbott abbvie abc able abogado abudhabi ac academy accenture accountant accountants aco actor ad ads adult ae aeg aero aetna af afl africa ag agakhan agency ai aig airbus airforce airtel akdn al alibaba alipay allfinanz allstate ally alsace alstom am amazon americanexpress americanfamily amex amfam amica amsterdam analytics android anquan anz ao aol apartments app apple aq aquarelle ar arab aramco archi army arpa art arte as asda asia associates at athleta attorney au auction audi audible audio auspost author auto autos aw aws ax axa az azure ba baby baidu banamex band bank bar barcelona barclaycard barclays barefoot bargains baseball basketball bauhaus bayern bb bbc bbt bbva bcg bcn bd be beats beauty beer berlin best bestbuy bet bf bg bh bharti bi bible bid bike bing bingo bio biz bj black blackfriday blockbuster blog bloomberg blue bm bms bmw bn bnpparibas bo boats boehringer bofa bom bond boo book booking bosch bostik boston bot boutique box br bradesco bridgestone broadway broker brother brussels bs bt build builders business buy buzz bv bw by bz bzh ca cab cafe cal call calvinklein cam camera camp canon capetown capital capitalone car caravan cards care career careers cars casa case cash casino cat catering catholic cba cbn cbre cc cd center ceo cern cf cfa cfd cg ch chanel channel charity chase chat cheap chintai christmas chrome church ci cipriani circle cisco citadel citi citic city ck cl claims cleaning click clinic clinique clothing cloud club clubmed cm cn co coach codes coffee college cologne com commbank community company compare computer comsec condos construction consulting contact contractors cooking cool coop corsica country coupon coupons courses cpa cr credit creditcard creditunion cricket crown crs cruise cruises cu cuisinella cv cw cx cy cymru cyou cz dad dance data date dating datsun day dclk dds de deal dealer deals degree delivery dell deloitte delta democrat dental dentist desi design dev dhl diamonds diet digital direct directory discount discover dish diy dj dk dm dnp do docs doctor dog domains dot download drive dtv dubai dupont durban dvag dvr dz earth eat ec eco edeka edu education ee eg email emerck energy engineer engineering enterprises epson equipment er ericsson erni es esq estate et eu eurovision eus events exchange expert exposed express extraspace fage fail fairwinds faith family fan fans farm farmers fashion fast fedex feedback ferrari ferrero fi fidelity fido film final finance financial fire firestone firmdale fish fishing fit fitness fj fk flickr flights flir florist flowers fly fm fo foo food football ford forex forsale forum foundation fox fr free fresenius frl frogans frontier ftr fujitsu fun fund furniture futbol fyi ga gal gallery gallo gallup game games gap garden gay gb gbiz gd gdn ge gea gent genting george gf gg ggee gh gi gift gifts gives giving gl glass gle global globo gm gmail gmbh gmo gmx gn godaddy gold goldpoint golf goodyear goog google gop got gov gp gq gr grainger graphics gratis green gripe grocery group gs gt gu gucci guge guide guitars guru gw gy hair hamburg hangout haus hbo hdfc hdfcbank health healthcare help here hermes hiphop hisamitsu hitachi hiv hk hkt hm hn hockey holdings holiday homedepot homegoods homes homesense honda horse hospital host hosting hot hotels hotmail house how hr hsbc ht hu hughes hyatt hyundai ibm icbc ice icu id ie ieee ifm ikano il im imamat imdb immo immobilien in inc industries infiniti info ing ink institute insurance insure int international intuit investments io ipiranga iq ir irish is ismaili ist istanbul it itau itv jaguar java jcb je jeep jetzt jewelry jio jll jm jmp jnj jo jobs joburg jot joy jp jpmorgan jprs juegos kaufen kddi ke kerryhotels kerryproperties kfh kg kh ki kia kids kim kindle kitchen kiwi km kn koeln komatsu kosher kp kpmg kpn kr krd kred kuokgroup kw ky kyoto kz la lacaixa lamborghini lamer land landrover lanxess lasalle lat latino latrobe law lawyer lb lc lds lease leclerc lefrak legal lego lexus lgbt li lidl life lifeinsurance lifestyle lighting like lilly limited limo lincoln link live living lk llc llp loan loans locker locus lol london lotte lotto love lpl lplfinancial lr ls lt ltd ltda lu lundbeck luxe luxury lv ly ma madrid maif maison makeup man management mango map market marketing markets marriott marshalls mattel mba mc mckinsey md me med media meet melbourne meme memorial men menu merck merckmsd mg mh miami microsoft mil mini mint mit mitsubishi mk ml mlb mls mm mma mn mo mobi mobile moda moe moi mom monash money monster mormon mortgage moscow moto motorcycles mov movie mp mq mr ms msd mt mtn mtr mu museum music mv mw mx my mz na nab nagoya name navy nba nc ne nec net netbank netflix network neustar new news next nextdirect nexus nf nfl ng ngo nhk ni nico nike nikon ninja nissan nissay nl no nokia norton now nowruz nowtv np nr nra nrw ntt nu nyc nz obi observer office okinawa olayan olayangroup ollo om omega one ong onl online ooo open oracle orange org organic origins osaka otsuka ott ovh pa page panasonic paris pars partners parts party pay pccw pe pet pf pfizer pg ph pharmacy phd philips phone photo photography photos physio pics pictet pictures pid pin ping pink pioneer pizza pk pl place play playstation plumbing plus pm pn pnc pohl poker politie porn post pr praxi press prime pro prod productions prof progressive promo properties property protection pru prudential ps pt pub pw pwc py qa qpon quebec quest racing radio re read realestate realtor realty recipes red redumbrella rehab reise reisen reit reliance ren rent rentals repair report republican rest restaurant review reviews rexroth rich richardli ricoh ril rio rip ro rocks rodeo rogers room rs rsvp ru rugby ruhr run rw rwe ryukyu sa saarland safe safety sakura sale salon samsclub samsung sandvik sandvikcoromant sanofi sap sarl sas save saxo sb sbi sbs sc scb schaeffler schmidt scholarships school schule schwarz science scot sd se search seat secure security seek select sener services seven sew sex sexy sfr sg sh shangrila sharp shell shia shiksha shoes shop shopping shouji show si silk sina singles site sj sk ski skin sky skype sl sling sm smart smile sn sncf so soccer social softbank software sohu solar solutions song sony soy spa space sport spot sr srl ss st stada staples star statebank statefarm stc stcgroup stockholm storage store stream studio study style su sucks supplies supply support surf surgery suzuki sv swatch swiss sx sy sydney systems sz tab taipei talk taobao target tatamotors tatar tattoo tax taxi tc tci td tdk team tech technology tel temasek tennis teva tf tg th thd theater theatre tiaa tickets tienda tips tires tirol tj tjmaxx tjx tk tkmaxx tl tm tmall tn to today tokyo tools top toray toshiba total tours town toyota toys tr trade trading training travel travelers travelersinsurance trust trv tt tube tui tunes tushu tv tvs tw tz ua ubank ubs ug uk unicom university uno uol ups us uy uz va vacations vana vanguard vc ve vegas ventures verisign versicherung vet vg vi viajes video vig viking villas vin vip virgin visa vision viva vivo vlaanderen vn vodka volvo vote voting voto voyage vu wales walmart walter wang wanggou watch watches weather weatherchannel web webcam weber website wed wedding weibo weir wf whoswho wien wiki williamhill win windows wine winners wme woodside work works world wow ws wtc wtf xbox xerox xin xn--11b4c3d xn--1ck2e1b xn--1qqw23a xn--2scrj9c xn--30rr7y xn--3bst00m xn--3ds443g xn--3e0b707e xn--3hcrj9c xn--3pxu8k xn--42c2d9a xn--45br5cyl xn--45brj9c xn--45q11c xn--4dbrk0ce xn--4gbrim xn--54b7fta0cc xn--55qw42g xn--55qx5d xn--5su34j936bgsg xn--5tzm5g xn--6frz82g xn--6qq986b3xl xn--80adxhks xn--80ao21a xn--80aqecdr1a xn--80asehdb xn--80aswg xn--8y0a063a xn--90a3ac xn--90ae xn--90ais xn--9dbq2a xn--9et52u xn--9krt00a xn--b4w605ferd xn--bck1b9a5dre4c xn--c1avg xn--c2br7g xn--cck2b3b xn--cckwcxetd xn--cg4bki xn--clchc0ea0b2g2a9gcd xn--czr694b xn--czrs0t xn--czru2d xn--d1acj3b xn--d1alf xn--e1a4c xn--eckvdtc9d xn--efvy88h xn--fct429k xn--fhbei xn--fiq228c5hs xn--fiq64b xn--fiqs8s xn--fiqz9s xn--fjq720a xn--flw351e xn--fpcrj9c3d xn--fzc2c9e2c xn--fzys8d69uvgm xn--g2xx48c xn--gckr3f0f xn--gecrj9c xn--gk3at1e xn--h2breg3eve xn--h2brj9c xn--h2brj9c8c xn--hxt814e xn--i1b6b1a6a2e xn--imr513n xn--io0a7i xn--j1aef xn--j1amh xn--j6w193g xn--jlq480n2rg xn--jvr189m xn--kcrx77d1x4a xn--kprw13d xn--kpry57d xn--kput3i xn--l1acc xn--lgbbat1ad8j xn--mgb9awbf xn--mgba3a3ejt xn--mgba3a4f16a xn--mgba7c0bbn0a xn--mgbaam7a8h xn--mgbab2bd xn--mgbah1a3hjkrd xn--mgbai9azgqp6j xn--mgbayh7gpa xn--mgbbh1a xn--mgbbh1a71e xn--mgbc0a9azcg xn--mgbca7dzdo xn--mgbcpq6gpa1a xn--mgberp4a5d4ar xn--mgbgu82a xn--mgbi4ecexp xn--mgbpl2fh xn--mgbt3dhd xn--mgbtx2b xn--mgbx4cd0ab xn--mix891f xn--mk1bu44c xn--mxtq1m xn--ngbc5azd xn--ngbe9e0a xn--ngbrx xn--node xn--nqv7f xn--nqv7fs00ema xn--nyqy26a xn--o3cw4h xn--ogbpf8fl xn--otu796d xn--p1acf xn--p1ai xn--pgbs0dh xn--pssy2u xn--q7ce6a xn--q9jyb4c xn--qcka1pmc xn--qxa6a xn--qxam xn--rhqv96g xn--rovu88b xn--rvc1e0am3e xn--s9brj9c xn--ses554g xn--t60b56a xn--tckwe xn--tiq49xqyj xn--unup4y xn--vermgensberater-ctb xn--vermgensberatung-pwb xn--vhquv xn--vuq861b xn--w4r85el8fhu5dnra xn--w4rs40l xn--wgbh1c xn--wgbl6a xn--xhq521b xn--xkc2al3hye2a xn--xkc2dl3a5ee0h xn--y9a3aq xn--yfro4i67o xn--ygbi2ammx xn--zfr164b xxx xyz yachts yahoo yamaxun yandex ye yodobashi yoga yokohama you youtube yt yun za zappos zara zero zip zm zone zuerich zw';
+  /* TLDS:END */
+
+  var TLDS = {};
+  (function () { var t = TLD_LIST.split(' '); for (var i = 0; i < t.length; i++) if (t[i]) TLDS[t[i]] = 1; })();
+  // Names used only on home and private networks. They get the full white link: people who self-host
+  // type these on purpose, and none of them is on the way to a public ending except .lan (.land).
+  var PRIVATE_ENDINGS = { lan: 1, home: 1, internal: 1, local: 1, localdomain: 1, test: 1 };
+
+  // 'known': a real (or private) ending, an IP address or localhost -> the white link.
+  // 'quiet': well formed but the ending is not known (still being typed, a private name, or newer than
+  //          the list) -> the quiet link, which still opens.  false: not an address.
+  function hostStatus(host, typed) {
+    if (!host) return false;
+    if (host === 'localhost') return 'known';
+    if (/^\[[0-9a-f:.]+\]$/.test(host)) return 'known';             // IPv6 in brackets
+    if (/^[0-9.]+$/.test(host)) {                                 // IPv4: four parts, written out in full
+      var p = host.split('.');
+      if (p.length !== 4) return false;
+      for (var i = 0; i < 4; i++) { if (p[i] === '' || +p[i] > 255) return false; }
+      return typed.toLowerCase().indexOf('//' + host) !== -1 ? 'known' : false;
+    }
+    var trailingDot = host.charAt(host.length - 1) === '.';
+    if (trailingDot) host = host.slice(0, -1);
+    var labels = host.split('.');
+    if (labels.length < 2) return false;                          // needs a dot
+    for (var j = 0; j < labels.length; j++) {
+      var l = labels[j];
+      if (!l || l.length > 63 || !/^[a-z0-9-]+$/.test(l) || l.charAt(0) === '-' || l.charAt(l.length - 1) === '-') return false;
+    }
+    var tld = labels[labels.length - 1];
+    if (!/^[a-z]{1,63}$/.test(tld) && !/^xn--[a-z0-9-]+$/.test(tld)) return false;
+    if (!endingCheckOn()) return 'known';                         // ending check
+    if (trailingDot) return 'quiet';                              // ending check: "example.org." is usually mid-typing
+    if (TLDS.hasOwnProperty(tld) || PRIVATE_ENDINGS.hasOwnProperty(tld)) return 'known';   // ending check
+    if (tld.slice(0, 4) === 'xn--') return 'known';               // ending check: non-Latin endings all count as known
+    return 'quiet';                                               // ending check
+  }
+
+  // ---- Recent addresses (this browser only) ---------------------------------------------------
+  var store = null;
+  try {
+    store = window.localStorage;
+    store.setItem('__t', '1'); store.removeItem('__t');
+  } catch (e) { store = null; }
+
+  function loadRecent() {
+    if (!store) return [];
+    var list;
+    try { list = JSON.parse(store.getItem(STORE_KEY) || '[]'); } catch (e) { return []; }
+    if (!list || typeof list.length !== 'number') return [];
+    var out = [], seen = {};
+    for (var i = 0; i < list.length && out.length < MAX_RECENT; i++) {
+      var r = normalize(list[i]);                                 // anything stored is checked again
+      if (r && !seen[r.href]) { seen[r.href] = 1; out.push(r.href); }
+    }
+    return out;
+  }
+  function saveRecent(list) {
+    if (!store) return;
+    try { store.setItem(STORE_KEY, JSON.stringify(list.slice(0, MAX_RECENT))); } catch (e) { /* full or blocked: fine */ }
+  }
+  function remember(href) {
+    var list = loadRecent(), out = [href];
+    for (var i = 0; i < list.length; i++) if (list[i] !== href) out.push(list[i]);
+    saveRecent(out);
+  }
+  function forget(href) {
+    var list = loadRecent(), out = [];
+    for (var i = 0; i < list.length; i++) if (list[i] !== href) out.push(list[i]);
+    saveRecent(out);
+  }
+
+  // ---- Drawing --------------------------------------------------------------------------------
+  function clearIcon() {                                          // the same drawing as the field's Clear
+    var svg = svgEl('svg', { width: '30', height: '30', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+      'stroke-width': '2', 'stroke-linecap': 'round', 'aria-hidden': 'true' });
+    svg.appendChild(svgEl('circle', { cx: '12', cy: '12', r: '9' }));
+    svg.appendChild(svgEl('path', { d: 'M9 9l6 6M15 9l-6 6' }));
+    return svg;
+  }
+  function svgEl(tag, attrs) {
+    var el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (var k in attrs) if (attrs.hasOwnProperty(k)) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+  function markIcon() {                                           // the TesFlix play mark
+    var svg = svgEl('svg', { viewBox: '0 0 32 32', 'class': 'r-mark', 'aria-hidden': 'true' });
+    svg.appendChild(svgEl('rect', { width: '32', height: '32', rx: '9', fill: '#F5F5F7' }));
+    svg.appendChild(svgEl('path', { d: 'M12.5 9.5l10 6.5-10 6.5z', fill: '#050506' }));
+    return svg;
+  }
+  function spanOf(cls, text, wrapable) {
+    var sp = document.createElement('span'); sp.className = cls;
+    if (wrapable) breakable(sp, text); else sp.textContent = text;
+    return sp;
+  }
+
+  function renderRecents() {
+    while (recentsEl.firstChild) recentsEl.removeChild(recentsEl.firstChild);
+    var list = loadRecent(), n = 0;
+    for (var i = 0; i < list.length; i++) {
+      var r = normalize(list[i]);
+      if (!r) continue;
+      n++;
+      var li = document.createElement('li'); li.className = 'recent';
+      var a = document.createElement('a'); a.className = 'recent-go'; a.setAttribute('href', r.href);
+      a.appendChild(markIcon());
+      var t = document.createElement('span'); t.className = 'r-txt';
+      if (r.sch === 'http://') t.appendChild(spanOf('r-sch', r.sch));   // https:// is left out; http:// always shows
+      t.appendChild(spanOf('r-host', r.host, true));
+      if (r.rest) t.appendChild(spanOf('r-rest', r.rest, true));
+      a.appendChild(t);
+      a.addEventListener('click', onRecentGo);
+      var x = document.createElement('button'); x.className = 'recent-x'; x.type = 'button';
+      var shownAs = (r.sch === 'http://' ? r.sch : '') + r.host + r.rest;
+      x.setAttribute('aria-label', 'Remove ' + shownAs);
+      x.setAttribute('data-href', r.href);
+      x.appendChild(clearIcon());
+      x.addEventListener('click', onRemove);
+      li.appendChild(a); li.appendChild(x);
+      recentsEl.appendChild(li);
+    }
+    fitRecents(false);
+    return n;
+  }
+
+  // Show as many saved addresses as fit in the top half of the screen (above the on-screen keyboard),
+  // newest first, one bar each. The ones that do not fit wait (hidden) until one above is removed.
+  function fitRecents(animate) {
+    var items = [], i;
+    for (i = 0; i < recentsEl.children.length; i++) {
+      var c = recentsEl.children[i];
+      if (c.className.indexOf(' out') === -1) items.push(c);
+    }
+    var was = [];
+    for (i = 0; i < items.length; i++) {
+      was.push(items[i].className.indexOf('spill') !== -1);
+      items[i].className = items[i].className.replace(/\s*\b(spill|wrap|enter)\b/g, '');
+    }
+    // Each bar must end within the top half of the screen; at least the newest one always shows.
+    // (offsetTop is layout position, so it is right even while the row is mid-grow.)
+    var limit = window.innerHeight / 2;
+    for (i = 1; i < items.length; i++) {
+      var y = 0, el = items[i];
+      for (var n = el; n; n = n.offsetParent) y += n.offsetTop;
+      if (y + el.offsetHeight > limit + 1) { for (var j = i; j < items.length; j++) items[j].className += ' spill'; break; }
+    }
+    if (animate) {
+      for (i = 0; i < items.length; i++) {
+        if (was[i] && items[i].className.indexOf('spill') === -1) items[i].className += ' enter';
+      }
+    }
+  }
+
+  var shown = null;
+  function show(which) {
+    if (which === shown) return;
+    shown = which;
+    var layers = { ghost: ghost, go: go, recents: recentsLayer };
+    for (var k in layers) {
+      if (!layers.hasOwnProperty(k)) continue;
+      var on = k === which;
+      layers[k].className = layers[k].className.replace(/\s*\bon\b/g, '') + (on ? ' on' : '');
+      if (on) layers[k].removeAttribute('aria-hidden'); else layers[k].setAttribute('aria-hidden', 'true');
+    }
+    go.tabIndex = which === 'go' ? 0 : -1;
+  }
+
+  // Text with line-break chances after . : / (used where a long address may wrap). No HTML parsing.
+  function breakable(el, text) {
+    while (el.firstChild) el.removeChild(el.firstChild);
+    var parts = String(text).split(/([.:\/?&=])/);
+    for (var i = 0; i < parts.length; i++) {
+      if (!parts[i]) continue;
+      el.appendChild(document.createTextNode(parts[i]));
+      if (i % 2 === 1) el.appendChild(document.createElement('wbr'));
+    }
+  }
+
+  function update() {
+    var has = input.value.length > 0;
+    clearBtn.className = 'clear' + (has ? ' on' : '');
+    clearBtn.tabIndex = has ? 0 : -1;
+    var r = normalize(input.value);
+    if (r) {
+      go.setAttribute('href', r.href);
+      goSch.textContent = r.sch; breakable(goHost, r.host); breakable(goRest, r.rest);
+      go.className = go.className.replace(/\s*\bquiet\b/g, '') + (r.known ? '' : ' quiet');
+      show('go');
+    } else if (!input.value.replace(/\s+/g, '') && recentsEl.children.length) {
+      show('recents');
+    } else {
+      show('ghost');
+    }
+  }
+
+  // ---- Actions --------------------------------------------------------------------------------
+  function goTo(href) {
+    var r = normalize(href);                                      // checked once more at the moment of going
+    if (!r) return false;
+    remember(r.href);
+    window.location.assign(r.href);
+    return true;
+  }
+
+  function onGoClick(e) {
+    var r = normalize(input.value);
+    if (!r || r.href !== go.getAttribute('href')) { e.preventDefault(); return; }
+    remember(r.href);                                             // the link itself navigates (same tab)
+  }
+  function onRecentGo(e) {
+    var r = normalize(this.getAttribute('href'));
+    if (!r) { e.preventDefault(); return; }
+    remember(r.href);
+  }
+
+  function reduced() {
+    try { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+  }
+
+  function onRemove() {
+    var btn = this, li = btn.parentNode, href = btn.getAttribute('data-href');
+    if (!li || li.className.indexOf('out') !== -1) return;
+    var hadFocus = document.activeElement === btn;
+    forget(href);
+    li.className += ' out';
+    setTimeout(function () {
+      // Slide the others into the gap (transform only), then let them settle.
+      var sibs = [], before = [], i;
+      for (i = 0; i < recentsEl.children.length; i++) if (recentsEl.children[i] !== li) sibs.push(recentsEl.children[i]);
+      for (i = 0; i < sibs.length; i++) before.push(sibs[i].getBoundingClientRect());
+      var next = li.nextSibling || li.previousSibling;
+      if (li.parentNode) li.parentNode.removeChild(li);
+      fitRecents(true);                                           // one that was waiting may now have room
+      if (!reduced()) {
+        for (i = 0; i < sibs.length; i++) {
+          if (!before[i].width || sibs[i].className.indexOf('enter') !== -1) continue;
+          var after = sibs[i].getBoundingClientRect();
+          var dx = before[i].left - after.left, dy = before[i].top - after.top;
+          if (dx || dy) { sibs[i].style.transition = 'none'; sibs[i].style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; }
+        }
+        void recentsEl.offsetWidth;
+        for (i = 0; i < sibs.length; i++) { sibs[i].style.transition = ''; sibs[i].style.transform = ''; }
+      }
+      if (hadFocus) {
+        var target = next && next.querySelector ? next.querySelector('.recent-x') : null;
+        (target || input).focus();
+      }
+      if (!recentsEl.children.length) update();
+    }, reduced() ? 200 : MOTION_MS);
+  }
+
+  // ---- Start ----------------------------------------------------------------------------------
+  function start() {
+    form = document.getElementById('form');
+    input = document.getElementById('addr');
+    go = document.getElementById('go');
+    goSch = document.getElementById('go-sch'); goHost = document.getElementById('go-host'); goRest = document.getElementById('go-rest');
+    ghost = document.getElementById('ghost');
+    recentsEl = document.getElementById('recents');
+    recentsLayer = document.getElementById('recents-layer');
+
+    input.addEventListener('input', update);
+    go.addEventListener('click', onGoClick);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      goTo(input.value);                                         // Enter / Go: only a valid address goes anywhere
+    });
+
+    clearBtn = document.getElementById('clear');
+    clearBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });   // keep the field focused
+    clearBtn.addEventListener('click', function () {
+      input.value = ''; update();
+      try { input.focus(); } catch (e) { /* ignore */ }
+    });
+
+    renderRecents();
+    update();
+    try { input.focus(); } catch (e) { /* ignore */ }
+    window.addEventListener('resize', function () { fitRecents(false); });
+
+    // Coming back with the Back button: show the list as it is now.
+    window.addEventListener('pageshow', function (e) { if (e.persisted) { renderRecents(); shown = null; update(); } });
+  }
+
+  try { start(); } catch (err) {
+    // Keep a failure contained: the field still works as plain text, nothing navigates on its own.
+    if (window.console && console.warn) console.warn('TesFlix link page:', err && err.message);
+  }
+})();
+</script>
+</body>
+</html>
